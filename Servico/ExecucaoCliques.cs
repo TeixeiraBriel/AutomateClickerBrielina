@@ -8,6 +8,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AutomateClickerBrielina.Util;
+using System.Linq;
 
 namespace AutomateClickerBrielina.Servico
 {
@@ -97,6 +98,7 @@ namespace AutomateClickerBrielina.Servico
             }
             finally
             {
+                MainWindow.marcaCliqueAtual(-1);
                 MainWindow.statusBtnsCliques(false);
                 MainWindow.imprimeConsole("Fim Execução.");
             }
@@ -107,6 +109,8 @@ namespace AutomateClickerBrielina.Servico
         /// </summary>
         private async Task<bool> RealizaCliqueAsync(Clique clique, CancellationToken ct)
         {
+            MainWindow.marcaCliqueAtual(clique.Id);
+
             if (clique.PreSleep > 0)
             {
                 MainWindow.imprimeConsole($"Aguardando {clique.PreSleep}s");
@@ -138,9 +142,8 @@ namespace AutomateClickerBrielina.Servico
                 }
                 else
                 {
-                    MainWindow.imprimeConsole($"    {clique.FileName}");
-                    MainWindow.imprimeConsole("    não encontrado.");
-                    MainWindow.imprimeConsole($"    melhor correspondência: {CapturaTelas.UltimoScore:F2} (mínimo 0,80)");
+                    MainWindow.imprimeConsole($"    \"{clique.FileName.Split('\\').LastOrDefault()}\" não encontrado.");
+                    //MainWindow.imprimeConsole($"    melhor correspondência: {CapturaTelas.UltimoScore:F2} (mínimo 0,80)");
 
                     if (InterromperQuandoNaoEncontrar)
                         return false;
