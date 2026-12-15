@@ -122,11 +122,14 @@ namespace AutomateClickerBrielina.Controls
                     isDragging = false;
 
                     // Exemplo: Obtendo coordenadas e tamanho após o arrasto
-                    int left = int.Parse(startPoint.X.ToString()) - 2;
-                    int top = int.Parse(startPoint.Y.ToString()) + 2;
+                    // As posições do mouse no WPF são double (fracionárias com escala de tela
+                    // diferente de 100%). int.Parse(double.ToString()) lançava exceção nesses
+                    // casos ("123,5"), então arredondamos explicitamente.
+                    int left = (int)Math.Round(startPoint.X) - 2;
+                    int top = (int)Math.Round(startPoint.Y) + 2;
                     System.Windows.Point finalPoint = e.GetPosition(this);
-                    int width = int.Parse((finalPoint.X - startPoint.X).ToString());
-                    int height = int.Parse((finalPoint.Y - startPoint.Y).ToString());
+                    int width = (int)Math.Round(finalPoint.X - startPoint.X);
+                    int height = (int)Math.Round(finalPoint.Y - startPoint.Y);
 
                     this.Close();
                     //System.Threading.Thread.Sleep(1000);

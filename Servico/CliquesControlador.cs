@@ -2,8 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace AutomateClickerBrielina.Servico
 {
@@ -16,6 +14,34 @@ namespace AutomateClickerBrielina.Servico
             Cliques = new List<Clique>();
         }
 
+        /// <summary>
+        /// Cópia da lista para a execução trabalhar sem ser afetada por edições na interface.
+        /// </summary>
+        public List<Clique> Snapshot()
+        {
+            return Cliques.ToList();
+        }
+
+        /// <summary>
+        /// Substitui o fluxo atual (ex.: ao carregar um Save). Saves antigos podem ter
+        /// Ids repetidos (bug anterior em "Adicionar acima/abaixo"), então são corrigidos aqui.
+        /// </summary>
+        public void Carregar(List<Clique> cliques)
+        {
+            Cliques = cliques ?? new List<Clique>();
+
+            if (Cliques.Select(c => c.Id).Distinct().Count() != Cliques.Count)
+            {
+                for (int i = 0; i < Cliques.Count; i++)
+                    Cliques[i].Id = i;
+            }
+        }
+
+        private int ProximoId()
+        {
+            return Cliques.Count == 0 ? 0 : Cliques.Max(c => c.Id) + 1;
+        }
+
         public void Remove(Clique clique)
         {
             Cliques.Remove(clique);
@@ -23,12 +49,7 @@ namespace AutomateClickerBrielina.Servico
 
         internal void Add(Clique clique)
         {
-            Clique ultimoClique = Cliques.LastOrDefault();
-            if (ultimoClique != null)
-                clique.Id = ultimoClique.Id + 1;
-            else
-                clique.Id = 0;
-
+            clique.Id = ProximoId();
             Cliques.Add(clique);
         }
 
@@ -51,32 +72,24 @@ namespace AutomateClickerBrielina.Servico
 
         public void AddUp(Clique refClique, Clique newClique)
         {
-            List<Clique> newListCliques = new List<Clique>();
-            for (int i = 0; i < Cliques.Count; i++)
-            {
-                if (refClique == Cliques[i])
-                    newListCliques.Add(newClique);
+            newClique.Id = ProximoId();
 
-                newListCliques.Add(Cliques[i]);
-            }
-
-            Cliques.Clear();
-            Cliques = newListCliques;
+            int indice = Cliques.IndexOf(refClique);
+            if (indice < 0)
+                Cliques.Add(newClique);
+            else
+                Cliques.Insert(indice, newClique);
         }
 
         public void AddDown(Clique refClique, Clique newClique)
         {
-            List<Clique> newListCliques = new List<Clique>();
-            for (int i = 0; i < Cliques.Count; i++)
-            {
-                newListCliques.Add(Cliques[i]);
+            newClique.Id = ProximoId();
 
-                if (refClique == Cliques[i])
-                    newListCliques.Add(newClique);
-            }
-
-            Cliques.Clear();
-            Cliques = newListCliques;   
+            int indice = Cliques.IndexOf(refClique);
+            if (indice < 0)
+                Cliques.Add(newClique);
+            else
+                Cliques.Insert(indice + 1, newClique);
         }
     }
 }

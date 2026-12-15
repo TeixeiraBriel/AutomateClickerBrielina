@@ -24,13 +24,10 @@ namespace AutomateClickerBrielina
     /// </summary>
     public partial class MainWindow : Window
     {
-        private bool CliqueSelecionado = false;
-        private bool MonitoraJanelas = false;
-        private string janelaAtiva = "";
+        private const int MaxLinhasConsole = 500;
+        private static readonly Brush BrushConsole = CriaBrushConsole();
+
         private ExecucaoCliques execucaoCliques;
-        private bool cancelamentoSolicitado = false;
-        Task taskExecute;
-        CancellationTokenSource cancellationTokenSource;
 
         public static CliquesControlador CliquesControlador;
         public static ServicoComSerilog ServicoComSerilog;
@@ -41,16 +38,29 @@ namespace AutomateClickerBrielina
         public MainWindow()
         {
             InitializeComponent();
-            janelaAtiva = AutoIt.AutoItX.WinGetTitle("[ACTIVE]");
             CliquesControlador = new CliquesControlador();
             ServicoComSerilog = new ServicoComSerilog();
 
             var version = Assembly.GetExecutingAssembly().GetName().Version.ToString();
             versionLbl.Content = "Versão " + version;
+
+            // Ao fechar a janela, interrompe uma execução em andamento.
+            Closing += (s, e) =>
+            {
+                if (execucaoCliques != null)
+                    execucaoCliques.Finaliza();
+            };
+        }
+
+        private static Brush CriaBrushConsole()
+        {
+            var brush = new SolidColorBrush(Colors.White);
+            brush.Freeze();
+            return brush;
         }
 
         #region Botões Cliques
-        private async void btnInciarClick(object sender, RoutedEventArgs e)
+        private void btnInciarClick(object sender, RoutedEventArgs e)
         {
             iniciaCliques(false);
         }
@@ -66,7 +76,8 @@ namespace AutomateClickerBrielina
         }
         private void btnStopClick(object sender, RoutedEventArgs e)
         {
-            cancelamentoSolicitado = true;
+            if (execucaoCliques != null)
+                execucaoCliques.Finaliza();
         }
 
         private void btnSavesClick(object sender, RoutedEventArgs e)
@@ -87,12 +98,13 @@ namespace AutomateClickerBrielina
                     HorizontalAlignment = HorizontalAlignment.Right,
                     Margin = new Thickness(5)
                 };
+                int qtdCliques = save.Sequencia == null ? 0 : save.Sequencia.Count;
                 Label saveName = new Label() { Content = save.Nome };
-                Label saveQtdCliques = new Label() { Content = save.Sequencia.Count + " Cliques" };
+                Label saveQtdCliques = new Label() { Content = qtdCliques + " Cliques" };
                 Button btnCarregar = new Button() { Content = "Carregar" };
                 btnCarregar.Click += (sd, ev) =>
                 {
-                    CliquesControlador.Cliques = save.Sequencia;
+                    CliquesControlador.Carregar(save.Sequencia);
                     MessageBox.Show($"Save {save.Nome} carregado.");
                     SavesModal.Visibility = Visibility.Hidden;
                     SavesModalFundo.Visibility = Visibility.Hidden;
@@ -102,8 +114,10 @@ namespace AutomateClickerBrielina
                 btnExcluir.Click += (sd, ev) =>
                 {
                     Saves.Remove(save);
-                    Util.JsonUtil.ModifiarJson(Saves);
-                    MessageBox.Show($"Save {save.Nome} Excluido.");
+                    if (JsonUtil.ModifiarJson(Saves))
+                        MessageBox.Show($"Save {save.Nome} Excluido.");
+                    else
+                        MessageBox.Show($"Não foi possível excluir o save {save.Nome}. Veja o log para detalhes.");
                     SavesModal.Visibility = Visibility.Hidden;
                     SavesModalFundo.Visibility = Visibility.Hidden;
                 };
@@ -122,7 +136,13 @@ namespace AutomateClickerBrielina
             {
                 List<Save> Saves = JsonUtil.CarregaJsons();
                 Saves.Add(new Save() { Nome = NovoSaveInputName.Text, Sequencia = CliquesControlador.Cliques });
-                Util.JsonUtil.ModifiarJson(Saves);
+
+                if (!JsonUtil.ModifiarJson(Saves))
+                {
+                    MessageBox.Show("Não foi possível salvar. Veja o log para detalhes.");
+                    return;
+                }
+
                 NovoSaveInputName.Text = "";
 
                 SavesModal.Visibility = Visibility.Hidden;
@@ -142,8 +162,15 @@ namespace AutomateClickerBrielina
 
         private void btnTesteClick(object sender, RoutedEventArgs e)
         {
-            var teste = CapturaTelas.ListaNomesPrints();
-            (bool Existe, int X, int Y) saida = CapturaTelas.ValidaImagem(teste.LastOrDefault());
+            var prints = CapturaTelas.ListaNomesPrints();
+            string ultimo = prints.LastOrDefault();
+            if (ultimo == null)
+            {
+                imprimeConsole("Nenhum print encontrado na pasta Prints.");
+                return;
+            }
+
+            (bool Existe, int X, int Y) saida = CapturaTelas.ValidaImagem(ultimo);
             if (saida.Existe)
             {
                 AutoItX.MouseMove(saida.X, saida.Y);
@@ -163,81 +190,85 @@ namespace AutomateClickerBrielina
         {
             try
             {
-                cancelamentoSolicitado = false;
+                if (execucaoCliques != null && execucaoCliques.EmExecucao)
+                    return;
+
                 Console.Children.Clear();
                 imprimeConsole($"--CTRL + ENTER para Parar--");
                 execucaoCliques = new ExecucaoCliques() { MainWindow = this };
                 execucaoCliques.Inicia(loop, CliquesControlador);
-                Task.Run(() => PararRobo());
+                MonitoraAtalhoParada(execucaoCliques);
             }
             catch (Exception ex)
             {
                 Log.Error(ex, ex.Message);
-                throw ex;
+                MessageBox.Show($"Erro ao iniciar a execução: {ex.Message}");
             }
         }
 
-        async Task PararRobo()
+        /// <summary>
+        /// Observa o atalho Ctrl+Enter enquanto a execução está ativa.
+        /// Antes era um while vazio (100% de um núcleo) que nunca terminava sozinho;
+        /// agora consulta a cada 50 ms e termina junto com a execução.
+        /// </summary>
+        private async void MonitoraAtalhoParada(ExecucaoCliques execucao)
         {
-            while ((!IsKeyPressed(VirtualKeyCode.CONTROL) || !IsKeyPressed(VirtualKeyCode.RETURN)) && !cancelamentoSolicitado)
+            try
             {
-                //travaaq
-            }
+                while (execucao.EmExecucao)
+                {
+                    if (IsKeyPressed(VirtualKeyCode.CONTROL) && IsKeyPressed(VirtualKeyCode.RETURN))
+                    {
+                        imprimeConsole("Comando finalizar enviado.");
+                        execucao.Finaliza();
+                        return;
+                    }
 
-            if (execucaoCliques != null)
-            {
-                execucaoCliques.Finaliza();
-                imprimeConsole("Comando finalizar enviado.");
+                    await Task.Delay(50);
+                }
             }
-            cancelamentoSolicitado = false;
-            statusBtnsCliques(false);
+            catch (Exception ex)
+            {
+                Log.Error(ex, ex.Message);
+            }
         }
 
         public void statusBtnsCliques(bool Executando)
         {
-            Dispatcher.Invoke(new Action(() =>
+            Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (Executando)
-                {
-                    btnIniciar.IsEnabled = false;
-                    btnLoop.IsEnabled = false;
-                    btnStop.IsEnabled = true;
-                }
-                else
-                {
-                    btnIniciar.IsEnabled = true;
-                    btnLoop.IsEnabled = true;
-                    btnStop.IsEnabled = false;
-                }
+                btnIniciar.IsEnabled = !Executando;
+                btnLoop.IsEnabled = !Executando;
+                btnStop.IsEnabled = Executando;
             }));
         }
 
-        public async void imprimeConsole(string message)
+        // Adiciona uma linha ao console (somente na thread da interface).
+        // Mantém no máximo MaxLinhasConsole linhas: antes o painel crescia sem limite
+        // e, em modo loop, ficava cada vez mais pesado.
+        private void AdicionaLinhaConsole(string message)
         {
-            Dispatcher.Invoke(new Action(() =>
-            {
-                Console.Children.Add(new Label() { Content = message, Foreground = new SolidColorBrush(Colors.White) });
-                Util.Timer.Para();
-                ScrollConsole.ScrollToEnd();
-            }));
+            Console.Children.Add(new Label() { Content = message, Foreground = BrushConsole });
+            while (Console.Children.Count > MaxLinhasConsole)
+                Console.Children.RemoveAt(0);
+            ScrollConsole.ScrollToEnd();
         }
 
-        public async void imprimeContadorConsole(string Tipo, int tentativaAtual, int TentativaMax)
+        // BeginInvoke (assíncrono): a thread de cliques não fica esperando a interface desenhar.
+        public void imprimeConsole(string message)
         {
-            Dispatcher.Invoke(new Action(() =>
-            {
-                if (tentativaAtual == 2)
-                {
-                    Console.Children.Add(new Label() { Content = $"Clique {Tipo} tentativa: {tentativaAtual}/{TentativaMax}", Foreground = new SolidColorBrush(Colors.White) });
-                }
-                else
-                {
-                    Console.Children.RemoveAt(Console.Children.Count -1);
-                    Console.Children.Add(new Label() { Content = $"Clique {Tipo} tentativa: {tentativaAtual}/{TentativaMax}", Foreground = new SolidColorBrush(Colors.White) });
-                }
+            Dispatcher.BeginInvoke(new Action(() => AdicionaLinhaConsole(message)));
+        }
 
-                Util.Timer.Para();
-                ScrollConsole.ScrollToEnd();
+        public void imprimeContadorConsole(string Tipo, int tentativaAtual, int TentativaMax)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // A partir da 2ª tentativa, substitui a linha do contador anterior.
+                if (tentativaAtual != 2 && Console.Children.Count > 0)
+                    Console.Children.RemoveAt(Console.Children.Count - 1);
+
+                AdicionaLinhaConsole($"Clique {Tipo} tentativa: {tentativaAtual}/{TentativaMax}");
             }));
         }
 
