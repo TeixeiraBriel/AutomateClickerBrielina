@@ -1,163 +1,208 @@
 ﻿using AutoIt;
 using AutomateClickerBrielina.Entidades;
-using AutomateClickerBrielina.Util;
-using Newtonsoft.Json.Linq;
+using AutomateClickerBrielina.Enums;
 using Serilog;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AutomateClickerBrielina.Util;
+using System.Linq;
 
 namespace AutomateClickerBrielina.Servico
 {
     public class ExecucaoCliques
     {
-        private Thread lacoCliques = null;
-        private Thread execucaoCliques = null;
+        private const int TempoSegurancaLoopSegundos = 5;
+        private const int TentativasMax = 10;
+
+        // Cada tentativa de achar a imagem agora é rápida (não grava mais PNG em disco),
+        // então este intervalo mantém a janela de espera total próxima da que existia antes.
+        private const int IntervaloEntreTentativasMs = 500;
+
+        private CancellationTokenSource cts;
+        private Task tarefa;
+
         public MainWindow MainWindow;
+
+        /// <summary>
+        /// Quando true, a execução para ao não encontrar uma imagem (depois das tentativas).
+        /// Padrão false: mantém o comportamento anterior (registra e segue para o próximo clique).
+        /// </summary>
+        public bool InterromperQuandoNaoEncontrar { get; set; } = false;
+
+        public bool EmExecucao
+        {
+            get { return tarefa != null && !tarefa.IsCompleted; }
+        }
 
         public void Inicia(bool loop, CliquesControlador cliquesControlador)
         {
-            try
-            {
-                lacoCliques = new Thread(async () =>
-                {
-                    MainWindow.imprimeConsole($"Inicio Execução.");
-                    MainWindow.statusBtnsCliques(true);
-                    do
-                    {
+            if (EmExecucao)
+                return;
 
-                        if (loop)
-                        {
-                            int tempoSeguranca = 5;
-                            MainWindow.imprimeConsole($"Pausa de segurança {tempoSeguranca}s");
-                            Esperar(tempoSeguranca);
-                        }
+            // Cópia da lista: editar o fluxo na interface durante a execução
+            // não derruba mais a thread (antes: "Collection was modified").
+            List<Clique> cliques = cliquesControlador.Snapshot();
 
-                        foreach (var clique in cliquesControlador.Cliques)
-                        {
-                            RealizaClique(clique);
-                        }
-                    } while (loop);
-
-                    MainWindow.statusBtnsCliques(false);
-                    MainWindow.imprimeConsole($"Fim Execução.");
-                });
-                lacoCliques.SetApartmentState(ApartmentState.MTA);
-                lacoCliques.Start();
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, ex.Message);
-                Inicia(loop, cliquesControlador);
-            }
+            cts = new CancellationTokenSource();
+            CancellationToken token = cts.Token;
+            tarefa = Task.Run(() => ExecutaAsync(loop, cliques, token));
         }
 
         public void Finaliza()
         {
-            lacoCliques.Abort();
+            CancellationTokenSource atual = cts;
+            if (atual != null)
+                atual.Cancel();
         }
 
-        void RealizaClique(Clique clique)
+        private async Task ExecutaAsync(bool loop, List<Clique> cliques, CancellationToken ct)
         {
-            bool sucesso = false;
+            MainWindow.imprimeConsole("Inicio Execução.");
+            MainWindow.statusBtnsCliques(true);
+
+            try
+            {
+                do
+                {
+                    if (loop)
+                    {
+                        MainWindow.imprimeConsole($"Pausa de segurança {TempoSegurancaLoopSegundos}s");
+                        await EsperarAsync(TempoSegurancaLoopSegundos, ct);
+                    }
+
+                    foreach (Clique clique in cliques)
+                    {
+                        ct.ThrowIfCancellationRequested();
+
+                        bool continuar = await RealizaCliqueAsync(clique, ct);
+                        if (!continuar)
+                        {
+                            MainWindow.imprimeConsole("Execução interrompida: imagem não encontrada.");
+                            return;
+                        }
+                    }
+                } while (loop);
+            }
+            catch (OperationCanceledException)
+            {
+                MainWindow.imprimeConsole("Execução cancelada.");
+            }
+            catch (Exception ex)
+            {
+                // Antes, uma exceção aqui (dentro da thread) derrubava o aplicativo inteiro.
+                Log.Error(ex, ex.Message);
+                MainWindow.imprimeConsole($"Erro: {ex.Message}");
+            }
+            finally
+            {
+                MainWindow.marcaCliqueAtual(-1);
+                MainWindow.statusBtnsCliques(false);
+                MainWindow.imprimeConsole("Fim Execução.");
+            }
+        }
+
+        /// <summary>
+        /// Executa um clique do fluxo. Devolve false somente quando a execução deve parar.
+        /// </summary>
+        private async Task<bool> RealizaCliqueAsync(Clique clique, CancellationToken ct)
+        {
+            MainWindow.marcaCliqueAtual(clique.Id);
 
             if (clique.PreSleep > 0)
             {
-                MainWindow.imprimeConsole($"Aguardando {(clique.PreSleep)}s");
-                Esperar(clique.PreSleep);
+                MainWindow.imprimeConsole($"Aguardando {clique.PreSleep}s");
+                await EsperarAsync(clique.PreSleep, ct);
             }
+
             for (int i = 0; i < clique.qtdCliques; i++)
             {
-                clique = ValidarCoordenadas(clique);
-                int tentativas = 2;
-                while (!clique.Sucesso && tentativas <= 10)
-                {                    
-                    MainWindow.imprimeContadorConsole(clique.Tipo.ToString(), tentativas, 10);
-                    clique = ValidarCoordenadas(clique);
-                    tentativas++;
+                ct.ThrowIfCancellationRequested();
+
+                // Coordenadas locais: a entidade do fluxo não é mais alterada pela execução
+                // (antes, posX/posY eram sobrescritos e iam parar no Saves.json).
+                int x = clique.posX;
+                int y = clique.posY;
+                bool encontrado = true;
+
+                if (clique.Tipo == TipoCliqueEnum.Imagem)
+                {
+                    var achado = await ProcuraImagemAsync(clique, ct);
+                    encontrado = achado.Existe;
+                    x = achado.X;
+                    y = achado.Y;
                 }
 
-                if (clique.Sucesso)
+                if (encontrado)
                 {
-                    ExecutarClique(clique);
-
-                    string textNomeImagem = string.Empty;
-                    if (!string.IsNullOrEmpty(clique.FileName))
-                    {
-                        string nomeArquivo = clique.FileName.Split('\\').LastOrDefault().Replace(".png","");
-                        textNomeImagem = nomeArquivo.Length > 5 ? nomeArquivo.Substring(0, 5) + "..." : nomeArquivo;
-                    }
-                    MainWindow.imprimeConsole($"Clique {clique.Tipo} {textNomeImagem} X:{clique.posX} Y:{clique.posY}");
+                    ExecutarClique(x, y);
+                    MainWindow.imprimeConsole($"Clique {clique.Tipo} {NomeCurto(clique.FileName)} X:{x} Y:{y}");
                 }
                 else
                 {
-                    //MainWindow.imprimeConsole($"Clique {clique.Tipo} nome:");
-                    MainWindow.imprimeConsole($"    {clique.FileName}");
-                    MainWindow.imprimeConsole($"    não encontrado.");
+                    MainWindow.imprimeConsole($"    \"{clique.FileName.Split('\\').LastOrDefault()}\" não encontrado.");
+                    //MainWindow.imprimeConsole($"    melhor correspondência: {CapturaTelas.UltimoScore:F2} (mínimo 0,80)");
+
+                    if (InterromperQuandoNaoEncontrar)
+                        return false;
                 }
 
                 if (clique.TempoIntervalo > 0)
                 {
-                    MainWindow.imprimeConsole($"Aguardando {(clique.TempoIntervalo)}s");
-                    Esperar(clique.TempoIntervalo);
+                    MainWindow.imprimeConsole($"Aguardando {clique.TempoIntervalo}s");
+                    await EsperarAsync(clique.TempoIntervalo, ct);
                 }
             }
 
             if (clique.PosSleep > 0)
             {
-                MainWindow.imprimeConsole($"Aguardando {(clique.PosSleep)}s");
-                Esperar(clique.PosSleep);
+                MainWindow.imprimeConsole($"Aguardando {clique.PosSleep}s");
+                await EsperarAsync(clique.PosSleep, ct);
             }
+
+            return true;
         }
 
-        Clique ValidarCoordenadas(Clique clique)
+        private async Task<(bool Existe, int X, int Y)> ProcuraImagemAsync(Clique clique, CancellationToken ct)
         {
-            switch (clique.Tipo)
+            var resultado = CapturaTelas.ValidaImagem(clique.FileName);
+
+            int tentativa = 2;
+            while (!resultado.Existe && tentativa <= TentativasMax)
             {
-                case Enums.TipoCliqueEnum.Posicional:
-                    clique.Sucesso = true;
-                    break;
-                case Enums.TipoCliqueEnum.Imagem:
-                    clique.Sucesso = false;
-                    (bool Existe, int X, int Y) saida = CapturaTelas.ValidaImagem(clique.FileName);
-                    clique.posX = saida.X;
-                    clique.posY = saida.Y;
-                    clique.Sucesso = saida.Existe;
-                    break;
-                default:
-                    break;
+                ct.ThrowIfCancellationRequested();
+
+                MainWindow.imprimeContadorConsole(clique.Tipo.ToString(), tentativa, TentativasMax);
+                await Task.Delay(IntervaloEntreTentativasMs, ct);
+
+                resultado = CapturaTelas.ValidaImagem(clique.FileName);
+                tentativa++;
             }
-            return clique;
+
+            return resultado;
         }
 
-        void ExecutarClique(Clique clique)
+        private static void ExecutarClique(int x, int y)
         {
-            AutoItX.MouseClick("LEFT", clique.posX, clique.posY);
+            // speed = 0: move o cursor instantaneamente. O padrão do AutoIt (10)
+            // faz o cursor "deslizar" até o ponto, o que atrasa cada clique.
+            AutoItX.MouseClick("LEFT", x, y, 1, 0);
         }
 
-        void teste()
+        private static string NomeCurto(string fileName)
         {
-            var thread = new Thread(async () =>
-            {
-            });
-            thread.SetApartmentState(ApartmentState.MTA);
-            thread.Start();
+            if (string.IsNullOrEmpty(fileName))
+                return string.Empty;
 
-            thread.Abort();
+            string nome = Path.GetFileNameWithoutExtension(fileName);
+            return nome.Length > 5 ? nome.Substring(0, 5) + "..." : nome;
         }
 
-        public void Esperar(int segundos)
+        private static Task EsperarAsync(int segundos, CancellationToken ct)
         {
-            int tempo = segundos * 2;
-
-            while (tempo > 0)
-            {
-                Thread.Sleep(500);
-                tempo--;
-            }
+            return Task.Delay(TimeSpan.FromSeconds(segundos), ct);
         }
     }
 }

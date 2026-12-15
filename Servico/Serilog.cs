@@ -1,5 +1,7 @@
-﻿using Serilog;
+﻿using AutomateClickerBrielina.Util;
+using Serilog;
 using System;
+using System.IO;
 
 namespace AutomateClickerBrielina.Servico
 {
@@ -8,13 +10,12 @@ namespace AutomateClickerBrielina.Servico
         public ServicoComSerilog()
         {
             Log.Logger = new LoggerConfiguration()
-                .WriteTo.File($@"logs\log{DateTime.Now.ToString("ddMMyyyy")}.txt")
+                .WriteTo.File(
+                    Path.Combine(Caminhos.PastaLogs, "log.txt"),
+                    rollingInterval: RollingInterval.Day)
                 .CreateLogger();
 
-            Log.Information($"Aplicação Iniciada.");
-            //Log.Information("Hello, Serilog!");
-
-            //Log.CloseAndFlush();
+            Log.Information("Aplicação Iniciada.");
         }
     }
 }

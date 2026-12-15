@@ -24,6 +24,9 @@ namespace AutomateClickerBrielina.Controls
         private CliquesControlador CliquesControlador;
         FuncaoCrudCliqueEnum _funcaoCrudCliqueEnum;
         Clique _clique;
+        // true quando o usuário escolheu um PNG já existente (botão Carregar): nesse caso
+        // o arquivo é usado como está, sem apagar nem regravar.
+        private bool _usandoArquivoExistente = false;
         public SalvarPrint(FuncaoCrudCliqueEnum funcaoCrudCliqueEnum, Bitmap _print, Clique clique = null)
         {
             InitializeComponent();
@@ -46,11 +49,9 @@ namespace AutomateClickerBrielina.Controls
                 {
                     btnConcluir.Click += (s, e) => EditarClique(s, e);
                     btnConcluir.Content = "Editar";
-                    string diretorioInicial = Path.Combine(AppDomain.CurrentDomain.BaseDirectory);
-                    // O caminho do arquivo selecionado está em openFileDialog.FileName
-                    string caminhoDoArquivo = diretorioInicial + _clique.FileName;
+                    string caminhoDoArquivo = Caminhos.ResolveImagem(_clique.FileName);
                     imagePanel.Source = buscarImage(caminhoDoArquivo);
-                    inputName.Text = _clique.FileName.Split('\\').LastOrDefault().Split('.').FirstOrDefault();
+                    inputName.Text = Path.GetFileNameWithoutExtension(_clique.FileName);
                     inputName.IsReadOnly = true;
                     _FileName = caminhoDoArquivo;
                 }
@@ -78,16 +79,42 @@ namespace AutomateClickerBrielina.Controls
             if (Print == null)
                 return false;
 
-            string filePath = $"Prints\\{inputName.Text}.png";
-            if (string.IsNullOrEmpty(inputName.Text))
+            string nome = (inputName.Text ?? string.Empty).Trim();
+            if (nome.Length == 0)
             {
                 MessageBox.Show("Favor inserir nome do arquivo.");
                 return false;
             }
-            Print.Save(filePath, ImageFormat.Png);
-            _FileName = filePath;
-            //MessageBox.Show($"Arquivo {inputName.Text}.png salvo.");
-            return  true;
+            if (nome.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                MessageBox.Show("O nome do arquivo contém caracteres inválidos.");
+                return false;
+            }
+
+            Directory.CreateDirectory(Caminhos.PastaPrints);
+            string destino = Path.Combine(Caminhos.PastaPrints, nome + ".png");
+            string temp = Path.Combine(Caminhos.PastaPrints, Guid.NewGuid().ToString("N") + ".tmp");
+
+            try
+            {
+                // Grava primeiro em arquivo temporário e só então sobrescreve o destino.
+                // Antes o PNG antigo era apagado antes de salvar o novo: se o salvamento
+                // falhasse, a imagem original se perdia.
+                Print.Save(temp, ImageFormat.Png);
+                File.Copy(temp, destino, true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Não foi possível salvar {nome}.png (arquivo em uso?): {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+            }
+
+            _FileName = $"Prints\\{nome}.png";
+            return true;
         }
 
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]
@@ -100,25 +127,28 @@ namespace AutomateClickerBrielina.Controls
             openFileDialog.Filter = "Arquivos PNG|*.png|Todos os Arquivos|*.*";
             openFileDialog.DefaultExt = "png";
             // Defina o diretório inicial relativo à aplicação
-            string diretorioInicial = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Prints");
-            openFileDialog.InitialDirectory = diretorioInicial;
+            Directory.CreateDirectory(Caminhos.PastaPrints);
+            openFileDialog.InitialDirectory = Caminhos.PastaPrints;
             // Abra o diálogo e verifique se o usuário selecionou um arquivo
             if (openFileDialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
-                // O caminho do arquivo selecionado está em openFileDialog.FileName
                 string caminhoDoArquivo = openFileDialog.FileName;
                 imagePanel.Source = buscarImage(caminhoDoArquivo);
-                inputName.Text = caminhoDoArquivo;
+                inputName.Text = Path.GetFileNameWithoutExtension(caminhoDoArquivo);
                 inputName.IsReadOnly = true;
-                _FileName = caminhoDoArquivo;
-                // Faça algo com o caminho do arquivo, como exibir em uma caixa de texto
+                // Dentro da pasta do app guarda caminho relativo; fora dela, absoluto.
+                _FileName = Caminhos.ParaRelativo(caminhoDoArquivo);
+                _usandoArquivoExistente = true;
             }
         }
         private BitmapImage buscarImage(string caminho)
         {
-            // Crie um objeto BitmapImage e atribua-o à propriedade Source do Image
+            // OnLoad carrega a imagem na memória e libera o arquivo. Sem isso o WPF mantinha
+            // o PNG travado (origem do aviso "arquivo em uso" ao regravar o print).
             BitmapImage bitmapImage = new BitmapImage();
             bitmapImage.BeginInit();
+            bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
+            bitmapImage.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
             bitmapImage.UriSource = new Uri(caminho, UriKind.RelativeOrAbsolute);
             bitmapImage.EndInit();
             return bitmapImage;
@@ -126,10 +156,13 @@ namespace AutomateClickerBrielina.Controls
 
         private void AdicionarClique(object sender, RoutedEventArgs e)
         {
-            if (!tentaExcluirPrintDuplicado())
+            if (Print == null && !_usandoArquivoExistente)
+            {
+                MessageBox.Show("Capture um novo print ou carregue uma imagem existente.");
                 return;
+            }
 
-            if (!SalvarArquivoImagem())
+            if (!_usandoArquivoExistente && !SalvarArquivoImagem())
                 return;
 
             CliquesControlador.Add(new Clique()
@@ -151,10 +184,15 @@ namespace AutomateClickerBrielina.Controls
         }
         private void EditarClique(object sender, RoutedEventArgs e)
         {
-            if (!tentaExcluirPrintDuplicado())
+            // Sem print novo e sem arquivo escolhido não há o que alterar.
+            // Antes, esse caso apagava o PNG do clique e não salvava nada.
+            if (Print == null && !_usandoArquivoExistente)
+            {
+                Window.GetWindow(this).Close();
                 return;
+            }
 
-            if (!SalvarArquivoImagem())
+            if (!_usandoArquivoExistente && !SalvarArquivoImagem())
                 return;
 
             _clique.FileName = _FileName;
@@ -162,25 +200,6 @@ namespace AutomateClickerBrielina.Controls
             if (Print != null)
                 Print.Dispose();
             Window.GetWindow(this).Close();
-        }
-
-        bool tentaExcluirPrintDuplicado()
-        {
-            string filePath = $"Prints\\{inputName.Text}.png";
-            if (System.IO.File.Exists(filePath))
-            {
-                try
-                {
-                    System.IO.File.Delete(filePath);
-                    return true;
-                }
-                catch
-                {
-                    MessageBox.Show($"Arquivo {inputName.Text}.png em uso, tente novamente ou escolha outro nome.");
-                    return false;
-                }
-            }
-            return true;
         }
 
         private void FecharJanela(object sender, RoutedEventArgs e)

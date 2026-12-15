@@ -13,5 +13,11 @@ namespace AutomateClickerBrielina
     /// </summary>
     public partial class App : Application
     {
+        protected override void OnExit(ExitEventArgs e)
+        {
+            // Garante que as últimas linhas do log sejam gravadas em disco.
+            Serilog.Log.CloseAndFlush();
+            base.OnExit(e);
+        }
     }
 }

@@ -56,41 +56,66 @@ namespace AutomateClickerBrielina.Controls
             }
         }
 
+        private bool TentaLerCampos(out int qtd, out int intervalo, out int pre, out int pos)
+        {
+            bool ok = int.TryParse(CliqueQtdInput.Text, out qtd);
+            ok &= int.TryParse(CliquesintervaloInput.Text, out intervalo);
+            ok &= int.TryParse(PreIntervaloInput.Text, out pre);
+            ok &= int.TryParse(PosIntervaloInput.Text, out pos);
+
+            return ok && qtd >= 1 && intervalo >= 0 && pre >= 0 && pos >= 0;
+        }
+
         private void AdicionarCliqueClick(object sender, RoutedEventArgs e)
         {
             if (PosXVal > 0 || PosYVal > 0)
                 CliqueSelecionado = true;
 
-            if (!string.IsNullOrEmpty(CliqueQtdInput.Text) &&
-                !string.IsNullOrEmpty(CliquesintervaloInput.Text) &&
-                !string.IsNullOrEmpty(PreIntervaloInput.Text) &&
-                !string.IsNullOrEmpty(PosIntervaloInput.Text) &&
-                CliqueSelecionado)
+            if (!CliqueSelecionado)
             {
-                AdicionarClick();
-
-                CliqueQtdInput.Text = string.Empty;
-                CliquesintervaloInput.Text = string.Empty;
-                PreIntervaloInput.Text = string.Empty;
-                PosIntervaloInput.Text = string.Empty;
-                CliqueSelecionado = false;
+                MessageBox.Show("Selecione a posição do clique antes de concluir.");
+                return;
             }
 
-            Window.GetWindow(this).Close();  
+            int qtd, intervalo, pre, pos;
+            if (!TentaLerCampos(out qtd, out intervalo, out pre, out pos))
+            {
+                // Antes a janela fechava sem avisar e o que foi digitado se perdia.
+                MessageBox.Show("Preencha quantidade (mínimo 1) e os intervalos com números válidos.");
+                return;
+            }
+
+            AdicionarClick(qtd, intervalo, pre, pos);
+
+            CliqueQtdInput.Text = string.Empty;
+            CliquesintervaloInput.Text = string.Empty;
+            PreIntervaloInput.Text = string.Empty;
+            PosIntervaloInput.Text = string.Empty;
+            CliqueSelecionado = false;
+
+            Window.GetWindow(this).Close();
         }
 
         private void EditarCliqueClick(object sender, RoutedEventArgs e)
         {
+            int qtd, intervalo, pre, pos;
+            if (!TentaLerCampos(out qtd, out intervalo, out pre, out pos))
+            {
+                // Antes: int.Parse com campo vazio ou colado derrubava o aplicativo.
+                MessageBox.Show("Preencha quantidade (mínimo 1) e os intervalos com números válidos.");
+                return;
+            }
+
             Clique newCliqueLocal = new Clique()
             {
                 Id = _clique.Id,
                 Tipo = TipoCliqueEnum.Posicional,
                 posX = PosXVal,
                 posY = PosYVal,
-                qtdCliques = int.Parse(CliqueQtdInput.Text),
-                TempoIntervalo = int.Parse(CliquesintervaloInput.Text),
-                PreSleep = int.Parse(PreIntervaloInput.Text),
-                PosSleep = int.Parse(PosIntervaloInput.Text)
+                qtdCliques = qtd,
+                TempoIntervalo = intervalo,
+                PreSleep = pre,
+                PosSleep = pos
             };
             CliquesControlador.Edit(newCliqueLocal);
 
@@ -110,17 +135,17 @@ namespace AutomateClickerBrielina.Controls
             Window.GetWindow(this).Close();
         }        
 
-        private void AdicionarClick()
+        private void AdicionarClick(int qtd, int intervalo, int pre, int pos)
         {
             Clique newCliqueLocal = new Clique()
             {
                 Tipo = TipoCliqueEnum.Posicional,
                 posX = PosXVal,
                 posY = PosYVal,
-                qtdCliques = int.Parse(CliqueQtdInput.Text),
-                TempoIntervalo = int.Parse(CliquesintervaloInput.Text),
-                PreSleep = int.Parse(PreIntervaloInput.Text),
-                PosSleep = int.Parse(PosIntervaloInput.Text)
+                qtdCliques = qtd,
+                TempoIntervalo = intervalo,
+                PreSleep = pre,
+                PosSleep = pos
             };
 
             switch (_funcaoCrudCliqueEnum)

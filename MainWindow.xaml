@@ -1,65 +1,727 @@
 ﻿<Window x:Class="AutomateClickerBrielina.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:AutomateClickerBrielina"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="400">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="15"/>
-            <RowDefinition Height="150"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="15"/>
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="25"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="25"/>
-        </Grid.ColumnDefinitions>
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Automate Clicker" Height="740" Width="1120" MinHeight="620" MinWidth="940"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="CanResize"
+        BorderBrush="{DynamicResource BordaBrush}" BorderThickness="1"
+        Background="{DynamicResource FundoBrush}" Foreground="{DynamicResource TextoBrush}"
+        FontFamily="Segoe UI" FontSize="13">
 
-        <StackPanel Grid.Column="1" Grid.Row="1" Grid.RowSpan="2">
-            <Label Content="Menu" HorizontalAlignment="Center"/>
-            <StackPanel x:Name="PainelBotoes">
-                <Button Content="Iniciar" Name="btnIniciar" Width="100" Margin="2" Click="btnInciarClick"/>
-                <Button Content="Loop" Name="btnLoop" Width="100" Margin="2" Click="btnLoopClick"/>
-                <Button Content="Stop"  Name="btnStop" Width="100" Margin="2" Click="btnStopClick" IsEnabled="False"/>
-                <Button Content="Gerenciar" Width="100" Margin="2" Click="btnGerenciarClick"/>
-                <Button Content="Saves" Width="100" Margin="2" Click="btnSavesClick"/>
-                <Button Visibility="Collapsed" Content="Teste" Width="100" Margin="2" Click="btnTesteClick"/>
-            </StackPanel>
-            <Label Name="NumExec"/>
-            <Label Name="NumCliques"/>
-            <Label Name="NumCliquesGeral"/>
-        </StackPanel>
-        <Label x:Name="versionLbl" Content="Versao" HorizontalAlignment="Left" VerticalAlignment="Bottom" FontSize="10" Grid.Row="3" Grid.Column="1" />
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6"
+                        GlassFrameThickness="0" CornerRadius="0"
+                        UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
 
-        <Label x:Name="AvisoLbl" Content="BuscandoJanela" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" HorizontalAlignment="Center" FontSize="20" VerticalAlignment="Center" Foreground="Green" Visibility="Hidden"/>
+    <Window.Resources>
+        <!-- ========== Cores ========== -->
+        <SolidColorBrush x:Key="FundoBrush" Color="#14161B"/>
+        <SolidColorBrush x:Key="PainelBrush" Color="#1B1E26"/>
+        <SolidColorBrush x:Key="CartaBrush" Color="#232733"/>
+        <SolidColorBrush x:Key="CartaHoverBrush" Color="#2B3040"/>
+        <SolidColorBrush x:Key="BordaBrush" Color="#2F3445"/>
+        <SolidColorBrush x:Key="TextoBrush" Color="#E8EAF0"/>
+        <SolidColorBrush x:Key="TextoMudoBrush" Color="#8B93A7"/>
+        <SolidColorBrush x:Key="AcentoBrush" Color="#4C8DFF"/>
+        <SolidColorBrush x:Key="SucessoBrush" Color="#3DD68C"/>
+        <SolidColorBrush x:Key="AvisoBrush" Color="#FFB84D"/>
+        <SolidColorBrush x:Key="PerigoBrush" Color="#FF5C6C"/>
+        <SolidColorBrush x:Key="OverlayBrush" Color="#B3000000"/>
 
-        <Rectangle Grid.Column="2" Grid.Row="1" Grid.ColumnSpan="2" Grid.RowSpan="3" Fill="Black"/>
-        <ScrollViewer Grid.Column="2" Grid.Row="1" Grid.ColumnSpan="2" Grid.RowSpan="3" Margin="0,0,0,0" x:Name="ScrollConsole">
-            <StackPanel x:Name="Console"/>
-        </ScrollViewer>
+        <!-- ========== Textos ========== -->
+        <Style x:Key="Rotulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextoMudoBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
 
-        <Rectangle Visibility="Hidden" x:Name="SavesModalFundo" Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="3" Grid.RowSpan="3" Fill="White"/>
-        <StackPanel Visibility="Hidden" x:Name="SavesModal" Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="3" Grid.RowSpan="3">
-            <Button Content="Sair" HorizontalAlignment="Right" Click="btnModalFecharSaves"/>
-            <Label Content="Saves" FontWeight="Bold" FontSize="50" HorizontalAlignment="Center"/>
-            <ScrollViewer Height="327">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Height="30" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="5">
-                        <TextBox Text="" Width="150" VerticalAlignment="Center" x:Name="NovoSaveInputName"/>
-                        <Label Content="0 Cliques" x:Name="QtdCliquesInputName"/>
-                        <Button Click="btnModalSalvarClick" Content="Salvar"/>
-                    </StackPanel>
-                    <StackPanel  x:Name="ViewerSaves">
-                    </StackPanel>
+        <Style x:Key="TextoMudo" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextoMudoBrush}"/>
+        </Style>
+
+        <!-- ========== Botões ========== -->
+        <Style x:Key="BotaoBase" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource TextoBrush}"/>
+            <Setter Property="Background" Value="{StaticResource CartaBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BordaBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Borda" CornerRadius="8"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            </Border>
+                            <Border x:Name="Hover" CornerRadius="8" Background="#18FFFFFF"
+                                    Visibility="Collapsed" IsHitTestVisible="False"/>
+                            <Border x:Name="Pressionado" CornerRadius="8" Background="#26000000"
+                                    Visibility="Collapsed" IsHitTestVisible="False"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Pressionado" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BotaoPrimario" TargetType="Button" BasedOn="{StaticResource BotaoBase}">
+            <Setter Property="Background" Value="{StaticResource AcentoBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AcentoBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style x:Key="BotaoPerigo" TargetType="Button" BasedOn="{StaticResource BotaoBase}">
+            <Setter Property="Background" Value="{StaticResource PerigoBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PerigoBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style x:Key="BotaoIcone" TargetType="Button" BasedOn="{StaticResource BotaoBase}">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource TextoMudoBrush}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+        </Style>
+
+        <Style x:Key="BotaoIconePerigo" TargetType="Button" BasedOn="{StaticResource BotaoIcone}">
+            <Setter Property="Foreground" Value="{StaticResource PerigoBrush}"/>
+        </Style>
+
+        <Style x:Key="BotaoFechar" TargetType="Button" BasedOn="{StaticResource BotaoIcone}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Borda" CornerRadius="8" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Borda" Property="Background" Value="{StaticResource PerigoBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ========== Campos ========== -->
+        <Style x:Key="Campo" TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource FundoBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextoBrush}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource TextoBrush}"/>
+            <Setter Property="SelectionBrush" Value="{StaticResource AcentoBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BordaBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Borda" CornerRadius="8"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Borda" Property="BorderBrush" Value="{StaticResource AcentoBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Opção em formato de "pílula" (tipo de clique, local de inserção) -->
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource TextoMudoBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Borda" CornerRadius="16" Padding="14,6"
+                                Background="{StaticResource CartaBrush}"
+                                BorderBrush="{StaticResource BordaBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Borda" Property="Background" Value="{StaticResource AcentoBrush}"/>
+                                <Setter TargetName="Borda" Property="BorderBrush" Value="{StaticResource AcentoBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Caixa" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextoMudoBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Quadro" Width="18" Height="18" CornerRadius="5"
+                                    BorderThickness="1" VerticalAlignment="Center"
+                                    BorderBrush="{StaticResource BordaBrush}"
+                                    Background="{StaticResource FundoBrush}">
+                                <TextBlock x:Name="Marca" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets"
+                                           FontSize="11" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Quadro" Property="Background" Value="{StaticResource AcentoBrush}"/>
+                                <Setter TargetName="Quadro" Property="BorderBrush" Value="{StaticResource AcentoBrush}"/>
+                                <Setter TargetName="Marca" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ========== Barra de rolagem (vertical, fina) ========== -->
+        <Style x:Key="RepeatSemFundo" TargetType="RepeatButton">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PolegarBarra" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border CornerRadius="4" Background="#55FFFFFF" Margin="2,0"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource RepeatSemFundo}"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource PolegarBarra}"/>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource RepeatSemFundo}"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ========== Lista do fluxo ========== -->
+        <Style x:Key="ListaSemBorda" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+
+        <Style x:Key="CartaFluxo" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Borda" CornerRadius="10" Margin="0,0,6,8" Padding="12,10"
+                                Background="{StaticResource CartaBrush}"
+                                BorderBrush="Transparent" BorderThickness="1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Borda" Property="Background" Value="{StaticResource CartaHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Borda" Property="BorderBrush" Value="{StaticResource AcentoBrush}"/>
+                                <Setter TargetName="Borda" Property="Background" Value="{StaticResource CartaHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="CliqueTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Barra lateral: acende no clique que está sendo executado -->
+                <Border x:Name="Barra" Grid.Column="0" Width="4" CornerRadius="2"
+                        Background="Transparent" Margin="0,0,10,0"/>
+
+                <Border Grid.Column="1" Width="28" Height="28" CornerRadius="14"
+                        Background="{StaticResource FundoBrush}" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Indice}" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextoMudoBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+
+                <Border Grid.Column="2" Width="64" Height="44" CornerRadius="6"
+                        Background="{StaticResource FundoBrush}" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Grid>
+                        <Image Source="{Binding Miniatura}" Stretch="Uniform" Margin="3"
+                               Visibility="{Binding MiniaturaVisivel}"/>
+                        <TextBlock Text="{Binding TipoSigla}" FontSize="11" FontWeight="Bold"
+                                   Foreground="{StaticResource TextoMudoBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding SiglaVisivel}"/>
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Detalhe}" FontSize="12" Margin="0,2,0,0"
+                               Foreground="{StaticResource TextoMudoBrush}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
-            </ScrollViewer>
-        </StackPanel>
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource BotaoIcone}" Content="&#xE768;"
+                            ToolTip="Testar este clique" Click="ItemTestar_Click"/>
+                    <Button Style="{StaticResource BotaoIcone}" Content="&#xE70E;"
+                            ToolTip="Mover para cima" Click="ItemSubir_Click"/>
+                    <Button Style="{StaticResource BotaoIcone}" Content="&#xE70D;"
+                            ToolTip="Mover para baixo" Click="ItemDescer_Click"/>
+                    <Button Style="{StaticResource BotaoIconePerigo}" Content="&#xE74D;"
+                            ToolTip="Remover do fluxo" Click="ItemRemover_Click"/>
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsAtual}" Value="True">
+                    <Setter TargetName="Barra" Property="Background" Value="{StaticResource AvisoBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Item da lista de saves -->
+        <DataTemplate x:Key="SaveTemplate">
+            <Border CornerRadius="10" Background="{StaticResource CartaBrush}" Padding="14,10" Margin="0,0,6,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Sequencia.Count, StringFormat={}{0} cliques}" FontSize="12"
+                                   Style="{StaticResource TextoMudo}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Carregar" Style="{StaticResource BotaoPrimario}" Padding="12,6"
+                                Margin="0,0,8,0" Click="SaveCarregar_Click"/>
+                        <Button Content="Excluir" Style="{StaticResource BotaoBase}" Padding="12,6"
+                                Click="SaveExcluir_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="RaizJanela">
+        <!-- ======================= TELA PRINCIPAL ======================= -->
+        <Grid x:Name="TelaPrincipal">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="380"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="190"/>
+            </Grid.RowDefinitions>
+
+            <!-- Cabeçalho -->
+            <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{StaticResource PainelBrush}"
+                BorderBrush="{StaticResource BordaBrush}" BorderThickness="0,0,0,1" Padding="20,12,10,12"
+                MouseLeftButtonDown="Cabecalho_MouseLeftButtonDown">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,24,0">
+                        <TextBlock Text="Automate Clicker" FontSize="19" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="versionLbl" FontSize="11" Style="{StaticResource TextoMudo}"/>
+                    </StackPanel>
+
+                    <Border Grid.Column="1" CornerRadius="14" Background="{StaticResource CartaBrush}"
+                            Padding="12,5" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="statusDot" Width="9" Height="9" Margin="0,0,8,0"
+                                     Fill="{StaticResource SucessoBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="statusTxt" Text="Pronto" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <CheckBox x:Name="chkMinimizar" Grid.Column="3" Style="{StaticResource Caixa}"
+                              Content="Minimizar ao executar" IsChecked="True"
+                              VerticalAlignment="Center" Margin="0,0,20,0"
+                              ToolTip="Minimiza esta janela durante a execução para não cobrir a tela"/>
+
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="btnIniciar" Style="{StaticResource BotaoPrimario}"
+                                Click="btnInciarClick" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" Margin="0,1,8,0"/>
+                                <TextBlock Text="Iniciar"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnLoop" Style="{StaticResource BotaoBase}"
+                                Click="btnLoopClick" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" Margin="0,1,8,0"/>
+                                <TextBlock Text="Loop"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnStop" Style="{StaticResource BotaoPerigo}"
+                                Click="btnStopClick" Margin="0,0,16,0" IsEnabled="False">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets" Margin="0,1,8,0"/>
+                                <TextBlock Text="Parar"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnSaves" Style="{StaticResource BotaoBase}" Click="btnSavesClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" Margin="0,1,8,0"/>
+                                <TextBlock Text="Saves"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Button Style="{StaticResource BotaoIcone}" Content="&#xE921;"
+                            ToolTip="Minimizar" Click="Minimizar_Click"/>
+                        <Button Style="{StaticResource BotaoFechar}" Content="&#xE8BB;"
+                            ToolTip="Fechar" Click="Fechar_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Área de trabalho: fluxo + editor -->
+            <Grid x:Name="AreaEdicao" Grid.Row="1" Grid.Column="0" Margin="20,16,14,0">
+
+                <!-- Fluxo -->
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,6,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Fluxo" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="flowCountLbl" Margin="10,2,0,0" VerticalAlignment="Center"
+                                       Style="{StaticResource TextoMudo}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="btnAddPos" Style="{StaticResource BotaoBase}" Padding="12,6"
+                                    Margin="0,0,8,0" Click="AdicionarPosicao_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" Margin="0,1,8,0"/>
+                                    <TextBlock Text="Posição"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnAddImg" Style="{StaticResource BotaoBase}" Padding="12,6"
+                                    Click="AdicionarImagem_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" Margin="0,1,8,0"/>
+                                    <TextBlock Text="Imagem"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <ListBox x:Name="ListaFluxo" Style="{StaticResource ListaSemBorda}"
+                                 ItemContainerStyle="{StaticResource CartaFluxo}"
+                                 ItemTemplate="{StaticResource CliqueTemplate}"
+                                 SelectionMode="Single"
+                                 SelectionChanged="ListaFluxo_SelectionChanged"/>
+                        <StackPanel x:Name="vazioLbl" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    IsHitTestVisible="False">
+                            <TextBlock Text="Nenhum clique no fluxo" FontSize="16" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="Use “+ Posição” ou “+ Imagem” para começar."
+                                       Style="{StaticResource TextoMudo}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+
+            </Grid>
+
+            <!-- Editor -->
+            <Border x:Name="PainelLateral" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1"
+                    Background="{StaticResource PainelBrush}"
+                    BorderBrush="{StaticResource BordaBrush}" BorderThickness="1,0,0,0">
+                <Grid>
+                    <StackPanel x:Name="PainelVazio" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Margin="30">
+                        <TextBlock Text="Nenhum clique selecionado" FontSize="15" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"/>
+                        <TextBlock Text="Selecione um item do fluxo para editar ou adicione um novo clique."
+                                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
+                                       Style="{StaticResource TextoMudo}"/>
+                    </StackPanel>
+
+                    <ScrollViewer x:Name="PainelEditor" Visibility="Collapsed"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="22,18,22,18">
+                            <TextBlock x:Name="editorTitulo" Text="Novo clique" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="editorSubtitulo" TextWrapping="Wrap" Margin="0,4,0,16"
+                                           Style="{StaticResource TextoMudo}"/>
+
+                            <TextBlock Text="TIPO" Style="{StaticResource Rotulo}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                                <RadioButton x:Name="rbTipoPos" Content="Posição" GroupName="tipo"
+                                                 Style="{StaticResource Chip}" Checked="TipoEditorAlterado"/>
+                                <RadioButton x:Name="rbTipoImg" Content="Imagem" GroupName="tipo"
+                                                 Style="{StaticResource Chip}" Checked="TipoEditorAlterado"/>
+                            </StackPanel>
+
+                            <!-- Posição -->
+                            <StackPanel x:Name="secPosicao" Margin="0,0,0,16">
+                                <TextBlock Text="POSIÇÃO NA TELA" Style="{StaticResource Rotulo}"/>
+                                <Border CornerRadius="8" Background="{StaticResource FundoBrush}"
+                                            BorderBrush="{StaticResource BordaBrush}" BorderThickness="1" Padding="12,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="posLbl" VerticalAlignment="Center"
+                                                       Text="Nenhuma posição selecionada"/>
+                                        <Button x:Name="btnSelecionarPosicao" Grid.Column="1"
+                                                    Style="{StaticResource BotaoBase}" Padding="12,6"
+                                                    Content="Selecionar na tela" Click="SelecionarPosicao_Click"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Imagem -->
+                            <StackPanel x:Name="secImagem" Margin="0,0,0,16" Visibility="Collapsed">
+                                <TextBlock Text="IMAGEM" Style="{StaticResource Rotulo}"/>
+                                <Border CornerRadius="8" Background="{StaticResource FundoBrush}" Height="130"
+                                            BorderBrush="{StaticResource BordaBrush}" BorderThickness="1">
+                                    <Grid>
+                                        <Image x:Name="imgPreview" Stretch="Uniform" Margin="8"/>
+                                        <TextBlock x:Name="imgVazio" Text="Nenhuma imagem"
+                                                       Style="{StaticResource TextoMudo}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Style="{StaticResource BotaoBase}" Padding="12,6" Margin="0,0,8,0"
+                                                Content="Capturar da tela" Click="CapturarImagem_Click"/>
+                                    <Button Style="{StaticResource BotaoBase}" Padding="12,6"
+                                                Content="Carregar arquivo…" Click="CarregarImagem_Click"/>
+                                </StackPanel>
+                                <TextBlock Text="NOME DO ARQUIVO" Style="{StaticResource Rotulo}" Margin="0,14,0,6"/>
+                                <TextBox x:Name="txtNomeImagem" Style="{StaticResource Campo}" IsEnabled="False"/>
+                            </StackPanel>
+
+                            <!-- Parâmetros -->
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,12">
+                                    <TextBlock Text="QUANTIDADE DE CLIQUES" Style="{StaticResource Rotulo}"/>
+                                    <TextBox x:Name="txtQtd" Style="{StaticResource Campo}" Text="1"
+                                                 PreviewTextInput="Numerico_PreviewTextInput"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,12">
+                                    <TextBlock Text="INTERVALO (S)" Style="{StaticResource Rotulo}"/>
+                                    <TextBox x:Name="txtIntervalo" Style="{StaticResource Campo}" Text="0"
+                                                 PreviewTextInput="Numerico_PreviewTextInput"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="0">
+                                    <TextBlock Text="ESPERA ANTES (S)" Style="{StaticResource Rotulo}"/>
+                                    <TextBox x:Name="txtPre" Style="{StaticResource Campo}" Text="0"
+                                                 PreviewTextInput="Numerico_PreviewTextInput"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="2">
+                                    <TextBlock Text="ESPERA DEPOIS (S)" Style="{StaticResource Rotulo}"/>
+                                    <TextBox x:Name="txtPos" Style="{StaticResource Campo}" Text="0"
+                                                 PreviewTextInput="Numerico_PreviewTextInput"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Onde inserir (só ao adicionar com um item selecionado) -->
+                            <StackPanel x:Name="secInserir" Margin="0,12,0,0" Visibility="Collapsed">
+                                <TextBlock Text="INSERIR" Style="{StaticResource Rotulo}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="rbInsFim" Content="No final" GroupName="ins"
+                                                     Style="{StaticResource Chip}" IsChecked="True"/>
+                                    <RadioButton x:Name="rbInsAcima" Content="Acima do selecionado" GroupName="ins"
+                                                     Style="{StaticResource Chip}"/>
+                                    <RadioButton x:Name="rbInsAbaixo" Content="Abaixo" GroupName="ins"
+                                                     Style="{StaticResource Chip}"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock x:Name="editorErro" Foreground="{StaticResource PerigoBrush}"
+                                           TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                                <Button x:Name="btnSalvarEditor" Style="{StaticResource BotaoPrimario}"
+                                            Content="Adicionar ao fluxo" Margin="0,0,8,0" Click="SalvarEditor_Click"/>
+                                <Button Style="{StaticResource BotaoBase}" Content="Cancelar"
+                                            Click="CancelarEditor_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Log -->
+            <Border Grid.Row="2" Grid.Column="0" Background="{StaticResource PainelBrush}"
+                BorderBrush="{StaticResource BordaBrush}" BorderThickness="0,1,0,0">
+                <Grid Margin="20,10,20,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="LOG DE EXECUÇÃO" Style="{StaticResource Rotulo}" Margin="0"
+                                   VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource BotaoBase}" Content="Limpar" Padding="10,3" FontSize="12"
+                                HorizontalAlignment="Right" Click="LimparLog_Click"/>
+                    </Grid>
+                    <ScrollViewer x:Name="ScrollConsole" Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="ConsolePanel"/>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ======================= SAVES (sobreposição) ======================= -->
+        <Grid x:Name="SavesOverlay" Background="{StaticResource OverlayBrush}" Visibility="Collapsed"
+              MouseDown="SavesOverlay_MouseDown">
+            <Border Width="580" MaxHeight="560" CornerRadius="14" Padding="24"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{StaticResource PainelBrush}"
+                    BorderBrush="{StaticResource BordaBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="0,0,0,16">
+                        <TextBlock Text="Fluxos salvos" FontSize="18" FontWeight="SemiBold"/>
+                        <Button Style="{StaticResource BotaoIcone}" Content="&#xE711;" HorizontalAlignment="Right"
+                                ToolTip="Fechar" Click="FecharSaves_Click"/>
+                    </Grid>
+
+                    <Grid Grid.Row="1" MinHeight="90">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="ListaSaves" ItemTemplate="{StaticResource SaveTemplate}"/>
+                        </ScrollViewer>
+                        <TextBlock x:Name="savesVazioLbl" Text="Nenhum fluxo salvo ainda."
+                                   Style="{StaticResource TextoMudo}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                        <TextBlock x:Name="savesResumoLbl" Style="{StaticResource Rotulo}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="txtNovoSave" Style="{StaticResource Campo}" Margin="0,0,8,0"/>
+                            <Button Grid.Column="1" Style="{StaticResource BotaoPrimario}"
+                                    Content="Salvar fluxo atual" Click="SalvarFluxoAtual_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>
